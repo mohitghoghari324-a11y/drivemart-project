@@ -1,0 +1,277 @@
+/* Google Font */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap');
+
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(135deg, #f0f4ff 0%, #faf5ff 100%);
+  backdrop-filter: blur(12px);
+  border-bottom: 2px solid #3b82f6;
+  color: #1e293b;
+  padding: 1rem 3rem;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  font-family: 'Outfit', sans-serif;
+  box-shadow: 0 4px 20px rgba(59, 130, 246, 0.15);
+}
+
+/* Logo */
+.nav-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  font-size: 1.6rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, #2563eb 0%, #ec4899 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  transition: transform 0.3s ease;
+}
+
+.nav-logo:hover {
+  transform: scale(1.03);
+}
+
+.nav-logo span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Navigation links */
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-links a {
+  text-decoration: none;
+  color: #334155;
+  font-size: 0.95rem;
+  font-weight: 600;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.nav-links a:hover {
+  color: #ec4899;
+  text-shadow: 0 0 10px rgba(236, 72, 153, 0.3);
+}
+
+/* Login / Register button */
+.login-btn {
+  background: linear-gradient(135deg, #3b82f6 0%, #ec4899 100%);
+  color: white !important;
+  padding: 10px 22px;
+  border-radius: 50px;
+  font-weight: 600;
+  box-shadow: 0 4px 15px rgba(236, 72, 153, 0.3);
+  transition: all 0.3s ease;
+}
+
+.login-btn:hover {
+  background: linear-gradient(135deg, #2563eb 0%, #db2777 100%);
+  box-shadow: 0 6px 20px rgba(236, 72, 153, 0.5);
+  transform: translateY(-2px);
+  color: white !important;
+}
+
+/* Profile dropdown container */
+.dropdown-container {
+  position: relative;
+}
+
+/* Avatar and dropdown arrow */
+.profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Round profile button with first letter */
+.profile-avatar {
+  width: 44px;
+  height: 44px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2563eb 0%, #ec4899 100%);
+  color: #ffffff;
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.3);
+  transition: all 0.25s ease;
+}
+
+.profile-avatar:hover {
+  transform: scale(1.08);
+  box-shadow: 0 6px 18px rgba(236, 72, 153, 0.35);
+}
+
+/* Small arrow button */
+.profile-menu-btn {
+  width: 25px;
+  height: 30px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #2563eb;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.profile-menu-btn:hover {
+  background: #dbeafe;
+}
+
+/* Dropdown menu */
+.dropdown-menu {
+  position: absolute;
+  right: 0;
+  top: 58px;
+  background: #ffffff;
+  color: #1e293b;
+  box-shadow: 0 15px 35px rgba(59, 130, 246, 0.2);
+  border-radius: 14px;
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  animation: fadeInDown 0.25s ease forwards;
+}
+
+/* User name and role */
+.profile-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 15px 17px;
+  background: linear-gradient(135deg, #eff6ff 0%, #fdf2f8 100%);
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.profile-name {
+  color: #1e293b;
+  font-size: 0.98rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.profile-role {
+  color: #64748b;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+/* Dropdown buttons */
+.dropdown-dashboard-btn,
+.dropdown-logout-btn {
+  width: 100%;
+  padding: 13px 17px;
+  background: #ffffff;
+  border: none;
+  text-align: left;
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.dropdown-dashboard-btn {
+  color: #2563eb;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.dropdown-dashboard-btn:hover {
+  background: #eff6ff;
+  padding-left: 22px;
+}
+
+.dropdown-logout-btn {
+  color: #e11d48;
+}
+
+.dropdown-logout-btn:hover {
+  background: #fff1f2;
+  padding-left: 22px;
+}
+
+/* Dropdown animation */
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Tablet and mobile responsive layout */
+@media (max-width: 768px) {
+  .navbar {
+    padding: 1rem;
+    flex-wrap: wrap;
+    gap: 15px;
+  }
+
+  .nav-logo {
+    font-size: 1.35rem;
+  }
+
+  .nav-links {
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .nav-links a {
+    font-size: 0.85rem;
+  }
+
+  .login-btn {
+    padding: 8px 14px;
+  }
+
+  .profile-avatar {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (max-width: 480px) {
+  .navbar {
+    padding: 12px;
+  }
+
+  .nav-links {
+    gap: 10px;
+  }
+
+  .nav-logo {
+    font-size: 1.2rem;
+  }
+
+  .nav-links a {
+    font-size: 0.8rem;
+  }
+
+  .dropdown-menu {
+    width: 200px;
+  }
+}
