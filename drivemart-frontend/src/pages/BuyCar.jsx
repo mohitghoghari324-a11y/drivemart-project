@@ -17,8 +17,8 @@ import {
 import { useNavigate } from 'react-router-dom';
 import './BuyCar.css';
 
-const API_URL = 'http://localhost:5000/api/cars';
-const BOOKING_API_URL = 'http://localhost:5000/api/bookings';
+const API_URL = `${import.meta.env.VITE_API_URL}/api/cars`;
+const BOOKING_API_URL = `${import.meta.env.VITE_API_URL}/api/bookings`;
 
 // Price boundaries in Lakhs.
 const MIN_PRICE_LAKHS = 50;

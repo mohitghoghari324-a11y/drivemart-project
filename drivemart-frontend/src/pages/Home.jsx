@@ -13,7 +13,7 @@ import {
 import { Link } from 'react-router-dom';
 import './home.css';
 
-const API_URL = 'http://localhost:5000/api/cars';
+const API_URL = `${import.meta.env.VITE_API_URL}/api/cars`;
 
 const MIN_PRICE_LAKHS = 50;
 const MAX_PRICE_LAKHS = 50000;

@@ -5,7 +5,7 @@ import {
   ClipboardList, CheckCircle, Edit3, X, RefreshCw, Home
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api/cars";
+const API_URL = `${import.meta.env.VITE_API_URL}/api/cars`;
 const MAX_CARS = 15;
 
 const makeEmptyCar = () => ({

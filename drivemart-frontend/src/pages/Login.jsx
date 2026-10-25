@@ -73,7 +73,7 @@ export default function Login() {
 
     try {
       const response = await axios.post(
-        'http://localhost:5000/api/auth/login',
+        `${import.meta.env.VITE_API_URL}/api/auth/login`,
         {
           email,
           password
@@ -200,7 +200,7 @@ export default function Login() {
 
     try {
       const response = await axios.post(
-        'http://localhost:5000/api/auth/reset-password',
+        `${import.meta.env.VITE_API_URL}/api/auth/reset-password`,
         {
           email: resetEmail,
           newPassword
