@@ -11,7 +11,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import './home.css';
+import './Home.css';
 
 const API_URL = `${import.meta.env.VITE_API_URL}/api/cars`;
 
