@@ -1,14 +1,26 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Users, Car, Shield, Trash2, PlusCircle, LogOut, User,
-  ClipboardList, CheckCircle, Edit3, X, RefreshCw, Home
+  Users,
+  Car,
+  Shield,
+  Trash2,
+  PlusCircle,
+  LogOut,
+  User,
+  ClipboardList,
+  Edit3,
+  X,
+  RefreshCw,
+  Home,
 } from "lucide-react";
 
-const API_URL = `${import.meta.env.VITE_API_URL}/api/cars`;
 const MAX_CARS = 15;
 
-const makeEmptyCar = () => ({
+const BASE_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const CARS_API = `${BASE_URL}/api/cars`;
+const USERS_API = `${BASE_URL}/api/auth/users`;
+const emptyCar = () => ({
   id: `CAR-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
   name: "",
   price: "",
@@ -76,15 +88,8 @@ function compressImage(file) {
 
         const canvas = document.createElement("canvas");
 
-        canvas.width = Math.max(
-          1,
-          Math.round(image.width * ratio)
-        );
-
-        canvas.height = Math.max(
-          1,
-          Math.round(image.height * ratio)
-        );
+        canvas.width = Math.max(1, Math.round(image.width * ratio));
+        canvas.height = Math.max(1, Math.round(image.height * ratio));
 
         const context = canvas.getContext("2d");
 
@@ -115,8 +120,9 @@ export default function AdminDashboard() {
 
   const [activeTab, setActiveTab] = useState("inventory");
   const [cars, setCars] = useState([]);
-  const [draftCars, setDraftCars] = useState([makeEmptyCar()]);
+  const [draftCars, setDraftCars] = useState([emptyCar()]);
   const [loading, setLoading] = useState(false);
+  const [usersLoading, setUsersLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
@@ -139,30 +145,22 @@ export default function AdminDashboard() {
         saved.name ||
         localStorage.getItem("name") ||
         "DriveMart Admin",
-
       email:
         saved.email ||
         localStorage.getItem("email") ||
         "admin@drivemart.com",
-
-      phone:
-        saved.phone ||
-        localStorage.getItem("phone") ||
-        "",
-
-      city:
-        saved.city ||
-        localStorage.getItem("city") ||
-        "Surat",
+      phone: saved.phone || localStorage.getItem("phone") || "",
+      city: saved.city || localStorage.getItem("city") || "Surat",
     };
   });
 
+  // LOAD CARS FROM MONGODB
   async function loadCarsFromDatabase(showError = true) {
     try {
       setLoading(true);
 
-      const response = await fetch(API_URL);
-      const data = await response.json().catch(() => []);
+      const response = await fetch(CARS_API);
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         throw new Error(
@@ -188,35 +186,90 @@ export default function AdminDashboard() {
     }
   }
 
+
+// LOAD REGISTERED USERS FROM DATABASE API
+async function loadUsersFromDatabase() {
+  try {
+    setUsersLoading(true);
+    setMessage("");
+
+    if (!BASE_URL) {
+      throw new Error(
+        "VITE_API_URL is missing. Please check Vercel environment variables."
+      );
+    }
+
+    const response = await fetch(USERS_API, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
+
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      throw new Error(
+        data?.message ||
+          `Unable to load users. Server returned ${response.status}.`
+      );
+    }
+
+    // API must return an array of users
+    if (!Array.isArray(data)) {
+      console.error("Unexpected users API response:", data);
+      throw new Error("The server returned an invalid users list.");
+    }
+
+    // Keep only normal registered users
+    const registeredUsers = data.filter(
+      (user) =>
+        String(user.role || "user").trim().toLowerCase() === "user"
+    );
+
+    console.log("Users API URL:", USERS_API);
+    console.log("Total users received:", data.length);
+    console.log("Registered users:", registeredUsers.length);
+
+    setUsersList(registeredUsers);
+  } catch (error) {
+    console.error("Load users error:", error);
+
+    setUsersList([]);
+
+    setMessage(
+      `Unable to load registered users: ${error.message}`
+    );
+  } finally {
+    setUsersLoading(false);
+  }
+}
+
+
+  // LOAD DASHBOARD DATA
   useEffect(() => {
     loadCarsFromDatabase();
+    loadUsersFromDatabase();
 
     try {
-      const users = JSON.parse(
-        localStorage.getItem("registeredUsersList") || "[]"
-      );
-
       const bookings = JSON.parse(
         localStorage.getItem("allBookingsList") ||
-        localStorage.getItem("driveMartBookings") ||
-        "[]"
+          localStorage.getItem("driveMartBookings") ||
+          "[]"
       );
 
-      setUsersList(Array.isArray(users) ? users : []);
       setBookingsList(Array.isArray(bookings) ? bookings : []);
     } catch (error) {
       console.error("Dashboard data error:", error);
-      setUsersList([]);
       setBookingsList([]);
     }
   }, []);
 
   function updateDraft(index, field, value) {
-    setDraftCars(previous =>
+    setDraftCars((previous) =>
       previous.map((car, i) =>
-        i === index
-          ? { ...car, [field]: value }
-          : car
+        i === index ? { ...car, [field]: value } : car
       )
     );
   }
@@ -238,37 +291,28 @@ export default function AdminDashboard() {
 
   function addCarForm() {
     if (draftCars.length >= MAX_CARS) {
-      return setMessage(
-        "You can add a maximum of 15 cars at a time."
-      );
+      setMessage("You can add a maximum of 15 cars at a time.");
+      return;
     }
 
-    setDraftCars(previous => [
-      ...previous,
-      makeEmptyCar(),
-    ]);
-
+    setDraftCars((previous) => [...previous, emptyCar()]);
     setMessage("");
   }
 
   function removeCarForm(index) {
-    setDraftCars(previous => {
-      const updated = previous.filter(
-        (_, i) => i !== index
-      );
-
-      return updated.length
-        ? updated
-        : [makeEmptyCar()];
+    setDraftCars((previous) => {
+      const next = previous.filter((_, i) => i !== index);
+      return next.length ? next : [emptyCar()];
     });
   }
 
   function resetForms() {
-    setDraftCars([makeEmptyCar()]);
+    setDraftCars([emptyCar()]);
     setEditingId(null);
     setMessage("");
   }
 
+  // VALIDATE CAR
   function validateCar(car, currentId = null) {
     const name = String(car.name || "").trim();
 
@@ -276,12 +320,12 @@ export default function AdminDashboard() {
       return "Please enter the car model name.";
     }
 
-    const duplicate = cars.some(existing =>
-      String(existing.name || "")
-        .trim()
-        .toLowerCase() === name.toLowerCase() &&
-      String(existing.carId || existing.id) !==
-        String(currentId ?? "")
+    const duplicate = cars.some(
+      (existing) =>
+        String(existing.name || "").trim().toLowerCase() ===
+          name.toLowerCase() &&
+        String(existing.carId || existing.id) !==
+          String(currentId ?? "")
     );
 
     if (duplicate) {
@@ -292,10 +336,7 @@ export default function AdminDashboard() {
       String(car.price).replace(/[₹,\s]/g, "")
     );
 
-    if (
-      !String(car.price).trim() ||
-      !Number.isFinite(price)
-    ) {
+    if (!String(car.price).trim() || !Number.isFinite(price)) {
       return "Please enter a valid car price.";
     }
 
@@ -314,45 +355,47 @@ export default function AdminDashboard() {
     return "";
   }
 
+  // ADD CARS TO MONGODB
   async function publishAllCars() {
     if (loading) return;
 
-    const carsToPublish = draftCars.filter(
-      car =>
+    const list = draftCars.filter(
+      (car) =>
         car.name.trim() ||
         String(car.price).trim() ||
         car.image
     );
 
-    if (!carsToPublish.length) {
-      return setMessage(
-        "Please enter the details of at least one car."
-      );
+    if (!list.length) {
+      setMessage("Please enter the details of at least one car.");
+      return;
     }
 
-    if (carsToPublish.length > MAX_CARS) {
-      return setMessage(
-        "You can publish a maximum of 15 cars at a time."
-      );
+    if (list.length > MAX_CARS) {
+      setMessage("You can publish a maximum of 15 cars at a time.");
+      return;
     }
 
-    for (const car of carsToPublish) {
+    for (const car of list) {
       const error = validateCar(car, editingId);
 
-      if (error) return setMessage(error);
+      if (error) {
+        setMessage(error);
+        return;
+      }
     }
 
     try {
       setLoading(true);
       setMessage("");
 
-      const response = await fetch(`${API_URL}/bulk-sync`, {
+      const response = await fetch(`${CARS_API}/bulk-sync`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          cars: carsToPublish.map(car => ({
+          cars: list.map((car) => ({
             id: car.id,
             name: car.name.trim(),
             price: Number(
@@ -373,26 +416,24 @@ export default function AdminDashboard() {
 
       await loadCarsFromDatabase(false);
 
-      setDraftCars([makeEmptyCar()]);
+      setDraftCars([emptyCar()]);
       setEditingId(null);
       setMessage("Cars successfully saved to MongoDB.");
     } catch (error) {
       console.error("Publish cars error:", error);
-
-      setMessage(
-        error.message || "Unable to publish cars."
-      );
+      setMessage(error.message || "Unable to publish cars.");
     } finally {
       setLoading(false);
     }
   }
 
+  // EDIT CAR
   function editCar(car) {
     setEditingId(car.carId || car.id);
 
     setDraftCars([
       {
-        ...makeEmptyCar(),
+        ...emptyCar(),
         ...car,
         id: car.carId || car.id,
         price: String(car.price ?? ""),
@@ -408,19 +449,23 @@ export default function AdminDashboard() {
     });
   }
 
+  // SAVE EDITED CAR
   async function saveEditedCar() {
     if (!editingId || loading) return;
 
     const car = draftCars[0];
     const error = validateCar(car, editingId);
 
-    if (error) return setMessage(error);
+    if (error) {
+      setMessage(error);
+      return;
+    }
 
     try {
       setLoading(true);
       setMessage("");
 
-      const response = await fetch(`${API_URL}/sync`, {
+      const response = await fetch(`${CARS_API}/sync`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -444,20 +489,17 @@ export default function AdminDashboard() {
       }
 
       await loadCarsFromDatabase(false);
-
       resetForms();
       setMessage("Car updated successfully in MongoDB.");
     } catch (error) {
       console.error("Update car error:", error);
-
-      setMessage(
-        error.message || "Unable to update car."
-      );
+      setMessage(error.message || "Unable to update car.");
     } finally {
       setLoading(false);
     }
   }
 
+  // DELETE ONE CAR
   async function deleteCar(car) {
     const carId = car.carId || car.id;
 
@@ -476,8 +518,10 @@ export default function AdminDashboard() {
       setMessage("");
 
       const response = await fetch(
-        `${API_URL}/${encodeURIComponent(carId)}`,
-        { method: "DELETE" }
+        `${CARS_API}/${encodeURIComponent(carId)}`,
+        {
+          method: "DELETE",
+        }
       );
 
       const result = await response.json().catch(() => ({}));
@@ -488,16 +532,15 @@ export default function AdminDashboard() {
         );
       }
 
-      setCars(previous =>
+      setCars((previous) =>
         previous.filter(
-          item =>
-            String(item.carId || item.id) !==
-            String(carId)
+          (item) =>
+            String(item.carId || item.id) !== String(carId)
         )
       );
 
       if (String(editingId) === String(carId)) {
-        setDraftCars([makeEmptyCar()]);
+        setDraftCars([emptyCar()]);
         setEditingId(null);
       }
 
@@ -505,7 +548,7 @@ export default function AdminDashboard() {
         "driveMartGlobalInventory",
         "adminCarsInventory",
         "websiteCarsList",
-      ].forEach(key => {
+      ].forEach((key) => {
         try {
           const saved = JSON.parse(
             localStorage.getItem(key) || "[]"
@@ -516,7 +559,7 @@ export default function AdminDashboard() {
               key,
               JSON.stringify(
                 saved.filter(
-                  item =>
+                  (item) =>
                     String(item.carId || item.id) !==
                     String(carId)
                 )
@@ -531,37 +574,36 @@ export default function AdminDashboard() {
       setMessage("Car permanently deleted from MongoDB.");
     } catch (error) {
       console.error("Delete car error:", error);
-
-      setMessage(
-        error.message || "Car delete failed."
-      );
+      setMessage(error.message || "Car delete failed.");
     } finally {
       setLoading(false);
     }
   }
 
+  // DELETE ALL CARS
   async function deleteAllCars() {
     if (loading) return;
 
-    if (cars.length === 0) {
+    if (!cars.length) {
       setMessage("There are no cars to delete.");
       return;
     }
 
-    const confirmed = window.confirm(
-      `WARNING: Permanently delete all ${cars.length} cars from MongoDB? This cannot be undone.`
-    );
-
-    if (!confirmed) return;
+    if (
+      !window.confirm(
+        `WARNING: Permanently delete all ${cars.length} cars from MongoDB? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
 
     try {
       setLoading(true);
       setMessage("");
 
-      const response = await fetch(
-        `${API_URL}/delete-all`,
-        { method: "DELETE" }
-      );
+      const response = await fetch(`${CARS_API}/delete-all`, {
+        method: "DELETE",
+      });
 
       const result = await response.json().catch(() => ({}));
 
@@ -572,14 +614,14 @@ export default function AdminDashboard() {
       }
 
       setCars([]);
-      setDraftCars([makeEmptyCar()]);
+      setDraftCars([emptyCar()]);
       setEditingId(null);
 
       [
         "driveMartGlobalInventory",
         "adminCarsInventory",
         "websiteCarsList",
-      ].forEach(key => localStorage.removeItem(key));
+      ].forEach((key) => localStorage.removeItem(key));
 
       setMessage(
         `All cars deleted successfully. Deleted: ${
@@ -588,7 +630,6 @@ export default function AdminDashboard() {
       );
     } catch (error) {
       console.error("Delete all cars error:", error);
-
       setMessage(
         error.message || "Unable to delete all cars."
       );
@@ -597,6 +638,7 @@ export default function AdminDashboard() {
     }
   }
 
+  // SAVE ADMIN PROFILE
   function saveProfile(event) {
     event.preventDefault();
 
@@ -606,10 +648,9 @@ export default function AdminDashboard() {
         JSON.stringify(profile)
       );
 
-      localStorage.setItem("name", profile.name);
-      localStorage.setItem("email", profile.email);
-      localStorage.setItem("phone", profile.phone);
-      localStorage.setItem("city", profile.city);
+      Object.entries(profile).forEach(([key, value]) => {
+        localStorage.setItem(key, value);
+      });
 
       setMessage("Profile saved successfully.");
     } catch {
@@ -617,44 +658,44 @@ export default function AdminDashboard() {
     }
   }
 
+  // LOGOUT
   function handleLogout() {
-    ["role", "name", "email", "phone", "city"].forEach(
-      key => localStorage.removeItem(key)
+    ["role", "name", "email", "phone", "city"].forEach((key) =>
+      localStorage.removeItem(key)
     );
 
     navigate("/login");
   }
 
-  const filteredCars = cars.filter(car =>
+  const filteredCars = cars.filter((car) =>
     `${car.name} ${car.id} ${car.category}`
       .toLowerCase()
       .includes(search.toLowerCase())
   );
 
   const availableCount = cars.filter(
-    car => car.status === "Available"
+    (car) => car.status === "Available"
   ).length;
 
-  // Car Booking: purchased cars from MongoDB
-  const purchasedCars = cars.filter(car =>
-    ["sold", "sold out"].includes(
-      String(car.status || "").toLowerCase()
-    ) || Boolean(car.purchasedBy)
+  const purchasedCars = cars.filter(
+    (car) =>
+      ["sold", "sold out"].includes(
+        String(car.status || "").toLowerCase()
+      ) || Boolean(car.purchasedBy)
   );
 
   function getCustomerName(purchasedBy) {
-    if (!purchasedBy) {
-      return "Customer not identified";
-    }
+    if (!purchasedBy) return "Customer not identified";
 
-    const customer = usersList.find(user =>
-      String(
-        user.id ||
-        user._id ||
-        user.userId ||
-        user.email ||
-        ""
-      ).toLowerCase() === String(purchasedBy).toLowerCase()
+    const customer = usersList.find(
+      (user) =>
+        String(
+          user.id ||
+            user._id ||
+            user.userId ||
+            user.email ||
+            ""
+        ).toLowerCase() === String(purchasedBy).toLowerCase()
     );
 
     return customer
@@ -665,54 +706,51 @@ export default function AdminDashboard() {
       : String(purchasedBy);
   }
 
-  // Polished Modern Light Styles
   const inputStyle = {
     width: "100%",
     padding: "11px 14px",
-    background: "#ffffff",
+    background: "#fff",
     border: "1px solid #cbd5e1",
     borderRadius: "10px",
     color: "#0f172a",
-    fontSize: "0.92rem",
+    fontSize: ".92rem",
     boxSizing: "border-box",
     outline: "none",
-    transition: "all 0.2s ease",
   };
 
   const labelStyle = {
     display: "block",
-    fontSize: "0.85rem",
-    fontWeight: "600",
+    fontSize: ".85rem",
+    fontWeight: 600,
     color: "#475569",
-    marginBottom: "7px",
+    marginBottom: 7,
   };
 
   const buttonStyle = {
     padding: "10px 16px",
     border: "none",
-    borderRadius: "10px",
-    fontWeight: "600",
-    fontSize: "0.9rem",
+    borderRadius: 10,
+    fontWeight: 600,
+    fontSize: ".9rem",
     cursor: "pointer",
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    gap: "8px",
-    transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+    gap: 8,
   };
 
   const cardStyle = {
-    background: "#ffffff",
-    padding: "24px 28px",
-    borderRadius: "16px",
+    background: "#fff",
+    padding: 24,
+    borderRadius: 16,
     border: "1px solid #e2e8f0",
-    boxShadow: "0 2px 6px -1px rgba(0, 0, 0, 0.04), 0 1px 4px -1px rgba(0, 0, 0, 0.02)",
+    boxShadow: "0 2px 6px -1px rgba(0,0,0,.04)",
   };
 
   const headingStyle = {
     fontSize: "1.75rem",
-    fontWeight: "800",
-    letterSpacing: "-0.5px",
+    fontWeight: 800,
+    letterSpacing: "-.5px",
     margin: "0 0 6px",
     color: "#0f172a",
   };
@@ -745,6 +783,11 @@ export default function AdminDashboard() {
     },
   ];
 
+  const userRows = usersList.filter(
+    (user) =>
+      String(user.role || "user").trim().toLowerCase() === "user"
+  );
+
   return (
     <div className="admin-layout">
       <aside className="admin-sidebar">
@@ -757,7 +800,7 @@ export default function AdminDashboard() {
           </div>
 
           <nav className="admin-nav">
-            {tabs.map(tab => (
+            {tabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
@@ -776,33 +819,11 @@ export default function AdminDashboard() {
           </nav>
         </div>
 
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "10px",
-          }}
-        >
+        <div className="sidebar-bottom">
           <button
             type="button"
             onClick={() => navigate("/")}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "8px",
-              width: "100%",
-              padding: "11px",
-              background: "#f0fdfa",
-              color: "#0891b2",
-              border: "1px solid #ccfbf1",
-              borderRadius: "10px",
-              fontWeight: 600,
-              fontSize: "0.9rem",
-              cursor: "pointer",
-              transition: "all 0.2s ease",
-            }}
-            className="home-nav-button"
+            className="home-button"
           >
             <Home size={17} />
             Back to Home
@@ -826,7 +847,7 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* Admin Profile */}
+        {/* ADMIN PROFILE */}
         {activeTab === "profile" && (
           <section>
             <h1 style={headingStyle}>
@@ -838,87 +859,34 @@ export default function AdminDashboard() {
             </p>
 
             <div style={cardStyle}>
-              <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "16px" }}>
-                <h2 style={{ fontSize: "1.3rem", fontWeight: "700", margin: 0, color: "#0f172a" }}>
-                  {profile.name}
-                </h2>
-                <span className="admin-badge">
-                  SUPER ADMIN
-                </span>
+              <div className="profile-title">
+                <h2>{profile.name}</h2>
+                <span className="admin-badge">SUPER ADMIN</span>
               </div>
 
-              <form
-                onSubmit={saveProfile}
-                className="form-grid"
-              >
-                <div>
-                  <label style={labelStyle}>
-                    Admin Name
-                  </label>
+              <form onSubmit={saveProfile} className="form-grid">
+                {[
+                  ["Admin Name", "name", "text"],
+                  ["Email Address", "email", "email"],
+                  ["Phone Contact", "phone", "text"],
+                  ["Base City", "city", "text"],
+                ].map(([label, key, type]) => (
+                  <div key={key}>
+                    <label style={labelStyle}>{label}</label>
 
-                  <input
-                    style={inputStyle}
-                    value={profile.name}
-                    onChange={e =>
-                      setProfile({
-                        ...profile,
-                        name: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-
-                <div>
-                  <label style={labelStyle}>
-                    Email Address
-                  </label>
-
-                  <input
-                    style={inputStyle}
-                    type="email"
-                    value={profile.email}
-                    onChange={e =>
-                      setProfile({
-                        ...profile,
-                        email: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-
-                <div>
-                  <label style={labelStyle}>
-                    Phone Contact
-                  </label>
-
-                  <input
-                    style={inputStyle}
-                    value={profile.phone}
-                    onChange={e =>
-                      setProfile({
-                        ...profile,
-                        phone: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-
-                <div>
-                  <label style={labelStyle}>
-                    Base City
-                  </label>
-
-                  <input
-                    style={inputStyle}
-                    value={profile.city}
-                    onChange={e =>
-                      setProfile({
-                        ...profile,
-                        city: e.target.value,
-                      })
-                    }
-                  />
-                </div>
+                    <input
+                      style={inputStyle}
+                      type={type}
+                      value={profile[key]}
+                      onChange={(event) =>
+                        setProfile((previous) => ({
+                          ...previous,
+                          [key]: event.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
 
                 <button
                   type="submit"
@@ -926,7 +894,6 @@ export default function AdminDashboard() {
                     ...buttonStyle,
                     background: "#0891b2",
                     color: "#fff",
-                    boxShadow: "0 2px 8px rgba(8, 145, 178, 0.25)",
                   }}
                 >
                   Save Profile Changes
@@ -936,24 +903,42 @@ export default function AdminDashboard() {
           </section>
         )}
 
-        {/* Registered Users */}
+        {/* REGISTERED USERS */}
         {activeTab === "users" && (
           <section>
-            <h1 style={headingStyle}>
-              Registered Client Accounts
-            </h1>
+            <div className="section-heading">
+              <div>
+                <h1 style={headingStyle}>
+                  Registered Client Accounts
+                </h1>
 
-            <p className="description">
-              View registered customer and user accounts.
-            </p>
+                <p className="description">
+                  Registered users fetched from the backend database.
+                </p>
+              </div>
 
-            <div
-              style={{
-                ...cardStyle,
-                overflowX: "auto",
-                padding: 0,
-              }}
-            >
+              <button
+                type="button"
+                onClick={loadUsersFromDatabase}
+                disabled={usersLoading}
+                style={{
+                  ...buttonStyle,
+                  background: "#f0f9ff",
+                  color: "#0369a1",
+                  border: "1px solid #bae6fd",
+                }}
+              >
+                <RefreshCw size={16} />
+                {usersLoading ? "Loading..." : "Refresh Users"}
+              </button>
+            </div>
+
+            <div className="user-count">
+              Total Registered Users:{" "}
+              <strong>{userRows.length}</strong>
+            </div>
+
+            <div className="table-card">
               <table>
                 <thead>
                   <tr>
@@ -965,60 +950,40 @@ export default function AdminDashboard() {
                 </thead>
 
                 <tbody>
-                  {usersList.filter(user => {
-                    const role = String(
-                      user.role || "user"
-                    ).trim().toLowerCase();
-
-                    return role === "user";
-                  }).length === 0 ? (
+                  {usersLoading ? (
                     <tr>
-                      <td
-                        colSpan="4"
-                        className="empty-cell"
-                      >
-                        No registered users found.
+                      <td colSpan="4" className="empty-cell">
+                        Loading registered users...
+                      </td>
+                    </tr>
+                  ) : userRows.length === 0 ? (
+                    <tr>
+                      <td colSpan="4" className="empty-cell">
+                        No registered users found. Check the API
+                        route and backend logs if MongoDB already
+                        contains users.
                       </td>
                     </tr>
                   ) : (
-                    usersList
-                      .filter(user => {
-                        const role = String(
-                          user.role || "user"
-                        ).trim().toLowerCase();
-
-                        return role === "user";
-                      })
-                      .map((user, index) => (
-                        <tr
-                          key={
-                            user.id ||
-                            user._id ||
-                            user.email ||
-                            index
-                          }
-                        >
-                          <td>
-                            <strong>
-                              {user.name ||
-                                user.fullName ||
-                                "User"}
-                            </strong>
-                          </td>
-
-                          <td>
-                            {user.email || "Not provided"}
-                          </td>
-
-                          <td>
-                            {user.phone || "Not provided"}
-                          </td>
-
-                          <td>
-                            {user.city || "Not provided"}
-                          </td>
-                        </tr>
-                      ))
+                    userRows.map((user, index) => (
+                      <tr
+                        key={
+                          user.id ||
+                          user._id ||
+                          user.email ||
+                          index
+                        }
+                      >
+                        <td>
+                          <strong>
+                            {user.name || user.fullName || "User"}
+                          </strong>
+                        </td>
+                        <td>{user.email || "Not provided"}</td>
+                        <td>{user.phone || "Not provided"}</td>
+                        <td>{user.city || user.location || "Not provided"}</td>
+                      </tr>
+                    ))
                   )}
                 </tbody>
               </table>
@@ -1026,7 +991,7 @@ export default function AdminDashboard() {
           </section>
         )}
 
-        {/* Manage Inventory */}
+        {/* MANAGE INVENTORY */}
         {activeTab === "inventory" && (
           <section>
             <div className="section-heading">
@@ -1059,14 +1024,13 @@ export default function AdminDashboard() {
                 <button
                   type="button"
                   onClick={deleteAllCars}
-                  disabled={loading || cars.length === 0}
+                  disabled={loading || !cars.length}
                   style={{
                     ...buttonStyle,
                     background: "#fee2e2",
                     color: "#dc2626",
                     border: "1px solid #fecaca",
                   }}
-                  className="danger-outline-button"
                 >
                   <Trash2 size={16} />
                   Delete All Cars
@@ -1075,69 +1039,51 @@ export default function AdminDashboard() {
             </div>
 
             <div className="stats-grid">
-              <div style={cardStyle} className="stat-card">
+              <div style={cardStyle}>
                 <p>Total Cars in Fleet</p>
                 <h2>{cars.length}</h2>
               </div>
 
-              <div style={cardStyle} className="stat-card">
+              <div style={cardStyle}>
                 <p>Available Cars</p>
                 <h2 style={{ color: "#16a34a" }}>
                   {availableCount}
                 </h2>
               </div>
 
-              <div style={cardStyle} className="stat-card">
+              <div style={cardStyle}>
                 <p>Maximum Cars Per Batch</p>
-                <h2 style={{ color: "#0284c7" }}>
-                  {MAX_CARS}
-                </h2>
+                <h2 style={{ color: "#0284c7" }}>{MAX_CARS}</h2>
               </div>
             </div>
 
-            <div
-              style={{
-                ...cardStyle,
-                marginBottom: "25px",
-              }}
-            >
-              <h2 style={{ fontSize: "1.25rem", fontWeight: "700", marginBottom: "16px", color: "#0f172a" }}>
-                {editingId
-                  ? "Edit Car Details"
-                  : "Add Car Listings"}
+            <div style={{ ...cardStyle, marginBottom: 25 }}>
+              <h2 className="subheading">
+                {editingId ? "Edit Car Details" : "Add Car Listings"}
               </h2>
 
               {draftCars.map((car, index) => (
-                <div
-                  className="draft-card"
-                  key={car.id}
-                >
+                <div className="draft-card" key={car.id}>
                   <div className="draft-heading">
                     <h3>
-                      {editingId
-                        ? "Car Details"
-                        : `Car ${index + 1}`}
+                      {editingId ? "Car Details" : `Car ${index + 1}`}
                     </h3>
 
-                    {!editingId &&
-                      draftCars.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            removeCarForm(index)
-                          }
-                          style={{
-                            ...buttonStyle,
-                            background: "#fee2e2",
-                            color: "#b91c1c",
-                            padding: "6px 12px",
-                            fontSize: "0.82rem",
-                          }}
-                        >
-                          <X size={15} />
-                          Remove
-                        </button>
-                      )}
+                    {!editingId && draftCars.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeCarForm(index)}
+                        style={{
+                          ...buttonStyle,
+                          background: "#fee2e2",
+                          color: "#b91c1c",
+                          padding: "6px 12px",
+                        }}
+                      >
+                        <X size={15} />
+                        Remove
+                      </button>
+                    )}
                   </div>
 
                   <div className="form-grid">
@@ -1150,11 +1096,11 @@ export default function AdminDashboard() {
                         style={inputStyle}
                         placeholder="e.g. BMW M5 Competition"
                         value={car.name}
-                        onChange={e =>
+                        onChange={(event) =>
                           updateDraft(
                             index,
                             "name",
-                            e.target.value
+                            event.target.value
                           )
                         }
                       />
@@ -1171,84 +1117,86 @@ export default function AdminDashboard() {
                         min="5000001"
                         max="4999999999"
                         step="1"
-                        placeholder="Enter amount between 50 Lakh & 500 Crore"
+                        placeholder="Price above ₹50 lakh"
                         value={car.price}
-                        onChange={e =>
+                        onChange={(event) =>
                           updateDraft(
                             index,
                             "price",
-                            e.target.value
+                            event.target.value
                           )
                         }
                       />
                     </div>
 
                     <div>
-                      <label style={labelStyle}>
-                        Category
-                      </label>
+                      <label style={labelStyle}>Category</label>
 
                       <select
                         style={inputStyle}
                         value={car.category}
-                        onChange={e =>
+                        onChange={(event) =>
                           updateDraft(
                             index,
                             "category",
-                            e.target.value
+                            event.target.value
                           )
                         }
                       >
-                        <option>Luxury SUV</option>
-                        <option>Supercar</option>
-                        <option>Electric / Hybrid</option>
-                        <option>Off-Road SUV</option>
-                        <option>Sedan</option>
-                        <option>Hatchback</option>
-                        <option>Sports Car</option>
+                        {[
+                          "Luxury SUV",
+                          "Supercar",
+                          "Electric / Hybrid",
+                          "Off-Road SUV",
+                          "Sedan",
+                          "Hatchback",
+                          "Sports Car",
+                        ].map((category) => (
+                          <option key={category}>{category}</option>
+                        ))}
                       </select>
                     </div>
 
                     <div>
-                      <label style={labelStyle}>
-                        Top Speed
-                      </label>
+                      <label style={labelStyle}>Top Speed</label>
 
                       <input
                         style={inputStyle}
                         placeholder="e.g. 305 km/h"
                         value={car.topSpeed}
-                        onChange={e =>
+                        onChange={(event) =>
                           updateDraft(
                             index,
                             "topSpeed",
-                            e.target.value
+                            event.target.value
                           )
                         }
                       />
                     </div>
 
                     <div>
-                      <label style={labelStyle}>
-                        Fuel Type
-                      </label>
+                      <label style={labelStyle}>Fuel Type</label>
 
                       <select
                         style={inputStyle}
                         value={car.fuel}
-                        onChange={e =>
+                        onChange={(event) =>
                           updateDraft(
                             index,
                             "fuel",
-                            e.target.value
+                            event.target.value
                           )
                         }
                       >
-                        <option>Petrol</option>
-                        <option>Diesel</option>
-                        <option>Electric</option>
-                        <option>Hybrid</option>
-                        <option>CNG</option>
+                        {[
+                          "Petrol",
+                          "Diesel",
+                          "Electric",
+                          "Hybrid",
+                          "CNG",
+                        ].map((fuel) => (
+                          <option key={fuel}>{fuel}</option>
+                        ))}
                       </select>
                     </div>
 
@@ -1261,10 +1209,10 @@ export default function AdminDashboard() {
                         style={inputStyle}
                         type="file"
                         accept="image/*"
-                        onChange={e =>
+                        onChange={(event) =>
                           handleImageChange(
                             index,
-                            e.target.files?.[0]
+                            event.target.files?.[0]
                           )
                         }
                       />
@@ -1288,22 +1236,21 @@ export default function AdminDashboard() {
               ))}
 
               <div className="action-row">
-                {!editingId &&
-                  draftCars.length < MAX_CARS && (
-                    <button
-                      type="button"
-                      onClick={addCarForm}
-                      style={{
-                        ...buttonStyle,
-                        background: "#ecfeff",
-                        color: "#0891b2",
-                        border: "1px solid #cffafe",
-                      }}
-                    >
-                      <PlusCircle size={17} />
-                      Add Another Car
-                    </button>
-                  )}
+                {!editingId && draftCars.length < MAX_CARS && (
+                  <button
+                    type="button"
+                    onClick={addCarForm}
+                    style={{
+                      ...buttonStyle,
+                      background: "#ecfeff",
+                      color: "#0891b2",
+                      border: "1px solid #cffafe",
+                    }}
+                  >
+                    <PlusCircle size={17} />
+                    Add Another Car
+                  </button>
+                )}
 
                 {editingId ? (
                   <>
@@ -1313,15 +1260,11 @@ export default function AdminDashboard() {
                       disabled={loading}
                       style={{
                         ...buttonStyle,
-                        background: "#16a34a",
+                        background: "#0891b2",
                         color: "#fff",
-                        boxShadow: "0 2px 8px rgba(22, 163, 74, 0.25)",
                       }}
                     >
-                      <CheckCircle size={17} />
-                      {loading
-                        ? "Saving..."
-                        : "Save Changes"}
+                      {loading ? "Please wait..." : "Save Changes"}
                     </button>
 
                     <button
@@ -1329,9 +1272,9 @@ export default function AdminDashboard() {
                       onClick={resetForms}
                       style={{
                         ...buttonStyle,
-                        background: "#f1f5f9",
-                        color: "#475569",
-                        border: "1px solid #cbd5e1",
+                        background: "#f8fafc",
+                        color: "#64748b",
+                        border: "1px solid #e2e8f0",
                       }}
                     >
                       Cancel Edit
@@ -1347,7 +1290,6 @@ export default function AdminDashboard() {
                         ...buttonStyle,
                         background: "#0891b2",
                         color: "#fff",
-                        boxShadow: "0 2px 8px rgba(8, 145, 178, 0.25)",
                       }}
                     >
                       <PlusCircle size={17} />
@@ -1359,7 +1301,7 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => {
-                        setDraftCars([makeEmptyCar()]);
+                        setDraftCars([emptyCar()]);
                         setMessage("");
                       }}
                       style={{
@@ -1378,25 +1320,14 @@ export default function AdminDashboard() {
 
             <div className="search-row">
               <input
-                style={{
-                  ...inputStyle,
-                  maxWidth: "450px",
-                  background: "#fff",
-                  boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
-                }}
+                style={{ ...inputStyle, maxWidth: 450 }}
                 placeholder="Search by car name, ID or category..."
                 value={search}
-                onChange={e => setSearch(e.target.value)}
+                onChange={(event) => setSearch(event.target.value)}
               />
             </div>
 
-            <div
-              style={{
-                ...cardStyle,
-                overflowX: "auto",
-                padding: 0,
-              }}
-            >
+            <div className="table-card">
               <table>
                 <thead>
                   <tr>
@@ -1412,19 +1343,16 @@ export default function AdminDashboard() {
                 <tbody>
                   {filteredCars.length === 0 ? (
                     <tr>
-                      <td
-                        colSpan="6"
-                        className="empty-cell"
-                      >
+                      <td colSpan="6" className="empty-cell">
                         {loading
                           ? "Loading cars..."
                           : search
-                            ? "No cars match your search."
-                            : "No cars found in the database."}
+                          ? "No cars match your search."
+                          : "No cars found in the database."}
                       </td>
                     </tr>
                   ) : (
-                    filteredCars.map(car => (
+                    filteredCars.map((car) => (
                       <tr key={car.carId || car.id}>
                         <td>
                           {car.image ? (
@@ -1435,7 +1363,7 @@ export default function AdminDashboard() {
                             />
                           ) : (
                             <div className="table-car-placeholder">
-                              <Car size={22} color="#94a3b8" />
+                              <Car size={22} />
                             </div>
                           )}
                         </td>
@@ -1444,26 +1372,30 @@ export default function AdminDashboard() {
                           <strong>{car.name}</strong>
                         </td>
 
-                        <td>
-                          <span style={{ color: "#64748b" }}>
-                            {car.category || "Luxury SUV"}
-                          </span>
-                        </td>
+                        <td>{car.category || "Luxury SUV"}</td>
 
                         <td>
-                          <strong style={{ color: "#0891b2" }}>
+                          <strong className="price-text">
                             {formatPrice(car.price)}
                           </strong>
                         </td>
 
                         <td>
-                          <span className={`status-badge ${String(car.status || "").toLowerCase().includes("sold") ? "sold" : ""}`}>
+                          <span
+                            className={`status-badge ${
+                              String(car.status || "")
+                                .toLowerCase()
+                                .includes("sold")
+                                ? "sold"
+                                : ""
+                            }`}
+                          >
                             {car.status || "Available"}
                           </span>
                         </td>
 
                         <td>
-                          <div className="action-row" style={{ marginTop: 0 }}>
+                          <div className="action-row no-top">
                             <button
                               type="button"
                               onClick={() => editCar(car)}
@@ -1472,9 +1404,7 @@ export default function AdminDashboard() {
                                 ...buttonStyle,
                                 background: "#f0f9ff",
                                 color: "#0369a1",
-                                border: "1px solid #bae6fd",
                                 padding: "6px 12px",
-                                fontSize: "0.82rem",
                               }}
                             >
                               <Edit3 size={14} />
@@ -1489,9 +1419,7 @@ export default function AdminDashboard() {
                                 ...buttonStyle,
                                 background: "#fef2f2",
                                 color: "#b91c1c",
-                                border: "1px solid #fecaca",
                                 padding: "6px 12px",
-                                fontSize: "0.82rem",
                               }}
                             >
                               <Trash2 size={14} />
@@ -1508,24 +1436,16 @@ export default function AdminDashboard() {
           </section>
         )}
 
-        {/* Separate Test Drive Booking Tab */}
+        {/* TEST DRIVE BOOKINGS */}
         {activeTab === "bookings" && (
           <section>
-            <h1 style={headingStyle}>
-              Test Drive Booking
-            </h1>
+            <h1 style={headingStyle}>Test Drive Booking</h1>
 
             <p className="description">
-              View all customer test drive bookings and schedule requests.
+              View customer test drive bookings and schedule requests.
             </p>
 
-            <div
-              style={{
-                ...cardStyle,
-                overflowX: "auto",
-                padding: 0,
-              }}
-            >
+            <div className="table-card">
               <table>
                 <thead>
                   <tr>
@@ -1539,10 +1459,7 @@ export default function AdminDashboard() {
                 <tbody>
                   {bookingsList.length === 0 ? (
                     <tr>
-                      <td
-                        colSpan="4"
-                        className="empty-cell"
-                      >
+                      <td colSpan="4" className="empty-cell">
                         No test drive bookings found.
                       </td>
                     </tr>
@@ -1579,58 +1496,29 @@ export default function AdminDashboard() {
           </section>
         )}
 
-        {/* Separate Car Booking Tab */}
+        {/* CAR BOOKINGS */}
         {activeTab === "carBookings" && (
           <section>
             <h1 style={headingStyle}>Car Booking</h1>
 
             <p className="description">
-              Purchased car and customer sales order details from the database.
+              Purchased car and customer sales order details from
+              the database.
             </p>
 
-            <div
-              style={{
-                ...cardStyle,
-                overflowX: "auto",
-              }}
-            >
-              <div
-                className="action-row"
-                style={{
-                  marginTop: 0,
-                  marginBottom: "20px",
-                }}
-              >
-                <div
-                  style={{
-                    padding: "10px 16px",
-                    background: "#ecfeff",
-                    border: "1px solid #a5f3fc",
-                    borderRadius: "10px",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "8px",
-                  }}
-                >
-                  <span
-                    style={{
-                      color: "#0e7490",
-                      fontWeight: 600,
-                      fontSize: "0.92rem",
-                    }}
-                  >
-                    Total Car Bookings:{" "}
-                  </span>
-
-                  <strong style={{ color: "#0891b2", fontSize: "1.05rem" }}>
-                    {purchasedCars.length}
-                  </strong>
-                </div>
+            <div style={cardStyle}>
+              <div className="action-row no-top booking-summary">
+                <strong>
+                  Total Car Bookings: {purchasedCars.length}
+                </strong>
 
                 <button
                   type="button"
-                  onClick={() => loadCarsFromDatabase()}
-                  disabled={loading}
+                  onClick={() => {
+                    loadCarsFromDatabase();
+                    loadUsersFromDatabase();
+                  }}
+                  disabled={loading || usersLoading}
                   style={{
                     ...buttonStyle,
                     background: "#f0f9ff",
@@ -1643,7 +1531,7 @@ export default function AdminDashboard() {
                 </button>
               </div>
 
-              <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: "12px" }}>
+              <div className="table-card inner-table">
                 <table>
                   <thead>
                     <tr>
@@ -1661,10 +1549,7 @@ export default function AdminDashboard() {
                   <tbody>
                     {purchasedCars.length === 0 ? (
                       <tr>
-                        <td
-                          colSpan="8"
-                          className="empty-cell"
-                        >
+                        <td colSpan="8" className="empty-cell">
                           {loading
                             ? "Loading car bookings..."
                             : "No purchased cars found."}
@@ -1672,9 +1557,7 @@ export default function AdminDashboard() {
                       </tr>
                     ) : (
                       purchasedCars.map((car, index) => (
-                        <tr
-                          key={car.carId || car.id || index}
-                        >
+                        <tr key={car.carId || car.id || index}>
                           <td>{index + 1}</td>
 
                           <td>
@@ -1686,7 +1569,7 @@ export default function AdminDashboard() {
                               />
                             ) : (
                               <div className="table-car-placeholder">
-                                <Car size={22} color="#94a3b8" />
+                                <Car size={22} />
                               </div>
                             )}
                           </td>
@@ -1697,23 +1580,19 @@ export default function AdminDashboard() {
                             </strong>
                           </td>
 
-                          <td style={{ fontFamily: "monospace", fontSize: "0.85rem", color: "#64748b" }}>
-                            {car.carId ||
-                              car.id ||
-                              "Not available"}
+                          <td className="mono">
+                            {car.carId || car.id || "Not available"}
                           </td>
 
-                          <td>
-                            {getCustomerName(car.purchasedBy)}
-                          </td>
+                          <td>{getCustomerName(car.purchasedBy)}</td>
 
                           <td>
-                            <strong style={{ color: "#0891b2" }}>
+                            <strong className="price-text">
                               {formatPrice(car.price)}
                             </strong>
                           </td>
 
-                          <td style={{ fontSize: "0.88rem", color: "#64748b" }}>
+                          <td>
                             {car.purchasedAt &&
                             !Number.isNaN(
                               new Date(car.purchasedAt).getTime()
@@ -1725,18 +1604,7 @@ export default function AdminDashboard() {
                           </td>
 
                           <td>
-                            <span
-                              style={{
-                                display: "inline-block",
-                                padding: "4px 10px",
-                                borderRadius: "9999px",
-                                background: "#fee2e2",
-                                color: "#b91c1c",
-                                fontSize: "0.78rem",
-                                fontWeight: 700,
-                                whiteSpace: "nowrap",
-                              }}
-                            >
+                            <span className="status-badge sold">
                               SOLD OUT
                             </span>
                           </td>
@@ -1751,6 +1619,7 @@ export default function AdminDashboard() {
         )}
       </main>
 
+      {/* DASHBOARD CSS */}
       <style>{`
         * {
           box-sizing: border-box;
@@ -1763,22 +1632,21 @@ export default function AdminDashboard() {
           min-height: 100vh;
           background: #f8fafc;
           color: #0f172a;
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+            Roboto, Arial, sans-serif;
           line-height: 1.5;
         }
 
-        /* Modern Light Sidebar */
         .admin-sidebar {
           width: 270px;
           flex-shrink: 0;
           padding: 24px 18px;
-          background: #ffffff;
+          background: #fff;
           border-right: 1px solid #e2e8f0;
           display: flex;
           flex-direction: column;
           justify-content: space-between;
           gap: 20px;
-          box-shadow: 1px 0 8px rgba(0, 0, 0, 0.02);
           position: sticky;
           top: 0;
           height: 100vh;
@@ -1807,8 +1675,6 @@ export default function AdminDashboard() {
           font-size: 1.22rem;
           font-weight: 800;
           color: #0f172a;
-          margin: 0;
-          letter-spacing: -0.4px;
         }
 
         .admin-nav {
@@ -1829,9 +1695,8 @@ export default function AdminDashboard() {
           color: #64748b;
           text-align: left;
           font-weight: 600;
-          font-size: 0.92rem;
+          font-size: .92rem;
           cursor: pointer;
-          transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
         .nav-button:hover {
@@ -1841,16 +1706,17 @@ export default function AdminDashboard() {
 
         .nav-button.active {
           background: #0891b2;
-          color: #ffffff;
-          box-shadow: 0 4px 12px rgba(8, 145, 178, 0.25);
+          color: #fff;
+          box-shadow: 0 4px 12px #0891b240;
         }
 
-        .home-nav-button:hover {
-          background: #0891b2 !important;
-          color: #ffffff !important;
-          border-color: #0891b2 !important;
+        .sidebar-bottom {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
         }
 
+        .home-button,
         .logout-button {
           display: flex;
           align-items: center;
@@ -1858,23 +1724,34 @@ export default function AdminDashboard() {
           gap: 8px;
           width: 100%;
           padding: 11px;
+          border-radius: 10px;
+          font-weight: 600;
+          font-size: .9rem;
+          cursor: pointer;
+        }
+
+        .home-button {
+          background: #f0fdfa;
+          color: #0891b2;
+          border: 1px solid #ccfbf1;
+        }
+
+        .home-button:hover {
+          background: #0891b2;
+          color: #fff;
+        }
+
+        .logout-button {
           background: #fef2f2;
           color: #dc2626;
           border: 1px solid #fecaca;
-          border-radius: 10px;
-          font-weight: 600;
-          font-size: 0.9rem;
-          cursor: pointer;
-          transition: all 0.2s ease;
         }
 
         .logout-button:hover {
           background: #dc2626;
-          color: #ffffff;
-          border-color: #dc2626;
+          color: #fff;
         }
 
-        /* Main Workspace Content */
         .admin-main {
           flex: 1;
           min-width: 0;
@@ -1884,7 +1761,7 @@ export default function AdminDashboard() {
 
         .description {
           color: #64748b;
-          font-size: 0.95rem;
+          font-size: .95rem;
           margin: 0 0 24px;
         }
 
@@ -1896,7 +1773,7 @@ export default function AdminDashboard() {
           border-radius: 10px;
           color: #15803d;
           font-weight: 600;
-          font-size: 0.92rem;
+          font-size: .92rem;
           overflow-wrap: anywhere;
         }
 
@@ -1919,27 +1796,16 @@ export default function AdminDashboard() {
           margin: 24px 0;
         }
 
-        .stat-card {
-          transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-
-        .stat-card:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 10px 18px -3px rgba(0, 0, 0, 0.05);
-        }
-
         .stats-grid p {
           color: #64748b;
-          font-size: 0.88rem;
+          font-size: .88rem;
           font-weight: 600;
-          margin: 0 0 6px;
+          margin-bottom: 6px;
         }
 
         .stats-grid h2 {
           font-size: 2.1rem;
           font-weight: 800;
-          letter-spacing: -0.5px;
-          margin: 0;
           color: #0f172a;
         }
 
@@ -1976,7 +1842,13 @@ export default function AdminDashboard() {
           color: #0891b2;
           font-size: 1.1rem;
           font-weight: 700;
-          margin: 0;
+        }
+
+        .subheading {
+          font-size: 1.25rem;
+          font-weight: 700;
+          margin-bottom: 16px;
+          color: #0f172a;
         }
 
         .image-preview {
@@ -1987,7 +1859,6 @@ export default function AdminDashboard() {
           border-radius: 10px;
           border: 1px solid #cbd5e1;
           margin-top: 4px;
-          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
         }
 
         .action-row {
@@ -1998,14 +1869,23 @@ export default function AdminDashboard() {
           margin-top: 18px;
         }
 
+        .action-row.no-top {
+          margin-top: 0;
+        }
+
         .search-row {
           margin: 22px 0;
         }
 
-        input:focus, select:focus {
-          border-color: #0891b2 !important;
-          box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15) !important;
-          background: #ffffff !important;
+        .table-card {
+          background: #fff;
+          border: 1px solid #e2e8f0;
+          border-radius: 16px;
+          overflow-x: auto;
+        }
+
+        .table-card table {
+          border: 0;
         }
 
         table {
@@ -2013,31 +1893,28 @@ export default function AdminDashboard() {
           border-collapse: collapse;
           text-align: left;
           min-width: 650px;
-          background: #ffffff;
+          background: #fff;
         }
 
-        th, td {
+        th,
+        td {
           padding: 14px 18px;
           border-bottom: 1px solid #f1f5f9;
           vertical-align: middle;
-          font-size: 0.92rem;
+          font-size: .92rem;
         }
 
         th {
           background: #f8fafc;
           color: #475569;
           font-weight: 700;
-          font-size: 0.82rem;
+          font-size: .82rem;
           text-transform: uppercase;
-          letter-spacing: 0.6px;
+          letter-spacing: .6px;
         }
 
         td {
           color: #334155;
-        }
-
-        tbody tr {
-          transition: background 0.15s ease;
         }
 
         tbody tr:hover {
@@ -2048,7 +1925,7 @@ export default function AdminDashboard() {
           text-align: center;
           padding: 45px 20px;
           color: #64748b;
-          font-size: 0.95rem;
+          font-size: .95rem;
         }
 
         .table-car-image {
@@ -2068,6 +1945,7 @@ export default function AdminDashboard() {
           display: grid;
           place-items: center;
           border: 1px solid #e2e8f0;
+          color: #94a3b8;
         }
 
         .status-badge {
@@ -2077,8 +1955,9 @@ export default function AdminDashboard() {
           border-radius: 9999px;
           background: #dcfce7;
           color: #15803d;
-          font-size: 0.78rem;
+          font-size: .78rem;
           font-weight: 700;
+          white-space: nowrap;
         }
 
         .status-badge.sold {
@@ -2088,22 +1967,76 @@ export default function AdminDashboard() {
 
         .admin-badge {
           display: inline-flex;
-          align-items: center;
           padding: 5px 12px;
           border-radius: 9999px;
           background: #e0f2fe;
           color: #0369a1;
-          font-size: 0.78rem;
+          font-size: .78rem;
           font-weight: 700;
-          letter-spacing: 0.5px;
+          letter-spacing: .5px;
+        }
+
+        .profile-title {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          margin-bottom: 16px;
+          flex-wrap: wrap;
+        }
+
+        .profile-title h2 {
+          font-size: 1.3rem;
+          font-weight: 700;
+          color: #0f172a;
+        }
+
+        .user-count {
+          display: inline-block;
+          margin-bottom: 16px;
+          padding: 10px 16px;
+          background: #ecfeff;
+          border: 1px solid #a5f3fc;
+          border-radius: 10px;
+          color: #0e7490;
+        }
+
+        .price-text {
+          color: #0891b2;
+        }
+
+        .mono {
+          font-family: monospace;
+          font-size: .85rem;
+          color: #64748b;
+        }
+
+        .booking-summary {
+          justify-content: space-between;
+          margin-bottom: 20px;
+          padding: 10px 16px;
+          background: #ecfeff;
+          border: 1px solid #a5f3fc;
+          border-radius: 10px;
+          color: #0e7490;
+        }
+
+        .inner-table {
+          border-radius: 12px;
+        }
+
+        input:focus,
+        select:focus {
+          border-color: #0891b2 !important;
+          box-shadow: 0 0 0 3px #0891b226 !important;
+          background: #fff !important;
         }
 
         button:active:not(:disabled) {
-          transform: scale(0.98);
+          transform: scale(.98);
         }
 
         button:disabled {
-          opacity: 0.6;
+          opacity: .6;
           cursor: not-allowed;
         }
 
@@ -2128,12 +2061,22 @@ export default function AdminDashboard() {
             position: relative;
           }
 
-          .form-grid, .stats-grid {
+          .form-grid,
+          .stats-grid {
             grid-template-columns: 1fr;
           }
 
           .section-heading {
             align-items: flex-start;
+          }
+
+          .admin-main {
+            padding: 20px 14px;
+          }
+
+          .booking-summary {
+            align-items: flex-start;
+            flex-direction: column;
           }
         }
       `}</style>
