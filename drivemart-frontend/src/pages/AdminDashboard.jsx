@@ -418,7 +418,7 @@ async function loadUsersFromDatabase() {
 
       setDraftCars([emptyCar()]);
       setEditingId(null);
-      setMessage("Cars successfully saved to MongoDB.");
+      setMessage("🎉 Car added successfully!");
     } catch (error) {
       console.error("Publish cars error:", error);
       setMessage(error.message || "Unable to publish cars.");
@@ -490,7 +490,7 @@ async function loadUsersFromDatabase() {
 
       await loadCarsFromDatabase(false);
       resetForms();
-      setMessage("Car updated successfully in MongoDB.");
+      setMessage("🎉 Car update successfully!");
     } catch (error) {
       console.error("Update car error:", error);
       setMessage(error.message || "Unable to update car.");
@@ -571,7 +571,7 @@ async function loadUsersFromDatabase() {
         }
       });
 
-      setMessage("Car permanently deleted from MongoDB.");
+      setMessage("Car permanently deleted");
     } catch (error) {
       console.error("Delete car error:", error);
       setMessage(error.message || "Car delete failed.");
@@ -1001,7 +1001,7 @@ async function loadUsersFromDatabase() {
                 </h1>
 
                 <p className="description">
-                  Add, edit and delete car listings stored in MongoDB.
+                  Add, edit and delete car listings stored.
                 </p>
               </div>
 
