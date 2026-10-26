@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Search,
   ArrowRight,
@@ -132,6 +132,7 @@ export default function BuyCar() {
   const [bookingName, setBookingName] = useState('');
   const [bookingPhone, setBookingPhone] = useState('');
   const [bookingDateTime, setBookingDateTime] = useState('');
+  const dateTimeInputRef = useRef(null);
 
   // Load cars from MongoDB.
   const loadCarsFromDatabase = useCallback(async () => {
@@ -817,22 +818,39 @@ export default function BuyCar() {
                   </div>
 
                   <div className="form-group">
-                    <label>Preferred Date & Time</label>
+  <label>Preferred Date & Time</label>
 
-                    <input
-                      type="datetime-local"
-                      value={bookingDateTime}
-                      min={new Date(
-                        Date.now() - new Date().getTimezoneOffset() * 60000
-                      )
-                        .toISOString()
-                        .slice(0, 16)}
-                      onChange={(e) =>
-                        setBookingDateTime(e.target.value)
-                      }
-                      required
-                    />
-                  </div>
+  <input
+    ref={dateTimeInputRef}
+    type="datetime-local"
+    value={bookingDateTime}
+    min={new Date(
+      Date.now() - new Date().getTimezoneOffset() * 60000
+    )
+      .toISOString()
+      .slice(0, 16)}
+    onClick={(e) => {
+      if (typeof e.currentTarget.showPicker === "function") {
+        try {
+          e.currentTarget.showPicker();
+        } catch (error) {
+          console.log("Date and time picker is unavailable.");
+        }
+      }
+    }}
+    onChange={(e) => setBookingDateTime(e.target.value)}
+    required
+    style={{
+      width: "100%",
+      padding: "12px",
+      border: "1px solid #cbd5e1",
+      borderRadius: "8px",
+      fontSize: "15px",
+      cursor: "pointer",
+      backgroundColor: "#ffffff"
+    }}
+  />
+</div>
 
                   <button
                     type="submit"
